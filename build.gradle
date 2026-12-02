@@ -1,0 +1,66 @@
+plugins {
+    id 'java'
+    id 'io.qameta.allure' version '2.12.0'
+}
+
+group = 'ru.rvschool'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+def allureVersion = '2.29.0'
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.junit.jupiter:junit-jupiter-params'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    testImplementation 'io.rest-assured:rest-assured:5.5.0'
+    testImplementation 'io.rest-assured:json-schema-validator:5.5.0'
+    testImplementation 'com.fasterxml.jackson.core:jackson-databind:2.18.1'
+    testImplementation 'com.codeborne:selenide:7.5.1'
+    testImplementation 'net.datafaker:datafaker:2.4.2'
+
+    testImplementation "io.qameta.allure:allure-junit5:$allureVersion"
+    testImplementation "io.qameta.allure:allure-rest-assured:$allureVersion"
+    testImplementation "io.qameta.allure:allure-selenide:$allureVersion"
+    testRuntimeOnly 'org.slf4j:slf4j-simple:2.0.16'
+}
+
+allure {
+    version = allureVersion
+    adapter {
+        autoconfigure = true
+        aspectjWeaver = true
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+test {
+    // тесты ходят на внешний стенд: запускаем их каждый раз, даже если код не менялся
+    outputs.upToDateWhen { false }
+    useJUnitPlatform {
+        // ./gradlew test -Ptags=api – только API-тесты (так они запускаются в контейнере)
+        if (project.hasProperty('tags')) {
+            includeTags project.property('tags')
+        }
+    }
+    // настройки стенда из переменных окружения и -D... передаём в тесты
+    systemProperties System.getProperties().findAll { it.key.toString().startsWith('stand.') }
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'short'
+    }
+    // отчёт JUnit XML кладём в reports/ – его забирает проверка (docker cp reports ...)
+    reports.junitXml.outputLocation = layout.projectDirectory.dir('reports')
+}

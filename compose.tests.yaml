@@ -1,0 +1,23 @@
+# Запуск API-тестов в контейнере, в одной сети с магазином.
+# Сначала поднимите магазин (docker compose up -d в папке стенда), потом здесь:
+#   docker compose -f compose.tests.yaml run --rm tests
+name: retail-autotests-java
+
+services:
+  tests:
+    build: .
+    hostname: autotests
+    environment:
+      # внутри сети compose сервисы доступны по именам, порт – внутренний (8080)
+      BASE_URL: http://ui:8080
+      CATALOG_URL: http://catalog:8080
+      CARTS_URL: http://cart:8080
+    volumes:
+      # отчёты остаются на компьютере после удаления контейнера
+      - ./reports:/app/reports
+      - ./build/allure-results:/app/build/allure-results
+
+networks:
+  default:
+    name: retail-lab_default
+    external: true
